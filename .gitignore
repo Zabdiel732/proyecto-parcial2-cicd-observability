@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+*.pyc
+*.db
+o2_data/
+.pytest_cache/
+*.pem

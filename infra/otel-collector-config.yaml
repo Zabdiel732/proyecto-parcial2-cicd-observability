@@ -1,0 +1,26 @@
+receivers:
+  hostmetrics:
+    collection_interval: 10s
+    scrapers:
+      cpu: {}
+      memory: {}
+      network: {}
+      filesystem: {}
+  filelog/thermal:
+    include: [ /host_thermal/thermal_zone*/temp ]
+    start_at: beginning
+
+exporters:
+  otlphttp:
+    endpoint: "http://openobserve:5080/api/default"
+    headers:
+      Authorization: "Basic YWRtaW5Ab3Blbm9ic2VydmUubG9jYWw6Q29tcGxleHBhc3MjMTIz"
+
+service:
+  pipelines:
+    metrics:
+      receivers: [hostmetrics]
+      exporters: [otlphttp]
+    logs:
+      receivers: [filelog/thermal]
+      exporters: [otlphttp]

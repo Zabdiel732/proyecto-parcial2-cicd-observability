@@ -1,0 +1,40 @@
+version: "3.8"
+services:
+  openobserve:
+    image: public.ecr.aws/zinclabs/openobserve:latest
+    container_name: openobserve
+    restart: always
+    ports:
+      - "5080:5080"
+    environment:
+      - ZO_ROOT_USER_EMAIL=admin@openobserve.local
+      - ZO_ROOT_USER_PASSWORD=Complexpass#123
+      - ZO_DATA_DIR=/data
+    volumes:
+      - ./o2_data:/data
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.109.0
+    container_name: otel-collector
+    restart: always
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otel-collector-config.yaml
+      - /sys/class/thermal:/host_thermal:ro
+    depends_on:
+      - openobserve
+
+  webapp:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: webapp
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://openobserve:5080/api/default
+      - OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic YWRtaW5Ab3Blbm9ic2VydmUubG9jYWw6Q29tcGxleHBhc3MjMTIz
+      - OTEL_SERVICE_NAME=gestion-usuarios-ec2
+    depends_on:
+      - openobserve

@@ -1,0 +1,65 @@
+name: CI/CD Pipeline - 620 Playwright Tests & Conditional EC2 Deploy
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  test-and-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependencias y Chromium
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium
+
+      - name: Ejecutar 620 Pruebas Integrales (Frontend + Backend)
+        run: pytest tests/ -v --tb=short
+
+      - name: Reportar ÉXITO de Pruebas a OpenObserve
+        if: success()
+        env:
+          OPENOBSERVE_URL: ${{ secrets.OPENOBSERVE_URL }}
+          OPENOBSERVE_USER: ${{ secrets.OPENOBSERVE_USER }}
+          OPENOBSERVE_PASS: ${{ secrets.OPENOBSERVE_PASS }}
+        run: python infra/notify_openobserve.py PASSED TEST_SUITE
+
+      - name: Reportar FALLO de Pruebas a OpenObserve (Bloquea Deploy)
+        if: failure()
+        env:
+          OPENOBSERVE_URL: ${{ secrets.OPENOBSERVE_URL }}
+          OPENOBSERVE_USER: ${{ secrets.OPENOBSERVE_USER }}
+          OPENOBSERVE_PASS: ${{ secrets.OPENOBSERVE_PASS }}
+        run: python infra/notify_openobserve.py FAILED TEST_SUITE
+
+  deploy-ec2:
+    needs: test-and-report
+    if: success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Despliegue Condicionado vía SSH a AWS EC2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd ~/proyecto-parcial2-cicd-observability
+            git pull origin main
+            cd infra
+            docker compose up -d --build webapp
+
+      - name: Registrar Evento de Despliegue en OpenObserve
+        env:
+          OPENOBSERVE_URL: ${{ secrets.OPENOBSERVE_URL }}
+          OPENOBSERVE_USER: ${{ secrets.OPENOBSERVE_USER }}
+          OPENOBSERVE_PASS: ${{ secrets.OPENOBSERVE_PASS }}
+        run: python infra/notify_openobserve.py DEPLOYED EC2_PRODUCTION

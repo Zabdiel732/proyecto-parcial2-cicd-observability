@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gestión de Usuarios - Proyecto Parcial 2</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #333; }
+    .container { max-width: 950px; margin: auto; background: #fff; padding: 25px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+    h1, h2 { color: #1f4e79; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px; }
+    .card { border: 1px solid #ddd; padding: 15px; border-radius: 6px; background: #fafbfc; }
+    input, select, button { width: 100%; padding: 8px; margin: 6px 0; box-sizing: border-box; border-radius: 4px; border: 1px solid #ccc; }
+    button { background: #1f4e79; color: #fff; font-weight: bold; cursor: pointer; border: none; }
+    button:hover { background: #163a5c; }
+    button.danger { background: #c0392b; width: auto; padding: 5px 10px; }
+    button.edit { background: #2980b9; width: auto; padding: 5px 10px; margin-right: 5px; }
+    .alert { padding: 10px; margin: 10px 0; border-radius: 4px; display: none; }
+    .alert.ok { background: #d4edda; color: #155724; display: block; }
+    .alert.err { background: #f8d7da; color: #721c24; display: block; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background: #1f4e79; color: #fff; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Sistema de Gestión de Identidad y Usuarios</h1>
+  <div id="global-msg" class="alert"></div>
+
+  <div class="grid">
+    <!-- LOGIN -->
+    <div class="card">
+      <h2>Iniciar Sesión (Login)</h2>
+      <form id="login-form">
+        <input type="email" id="login-email" placeholder="Correo electrónico" required />
+        <input type="password" id="login-password" placeholder="Contraseña" required />
+        <button type="submit" id="btn-login">Ingresar</button>
+      </form>
+      <div id="session-box" style="margin-top:8px; font-weight:bold; color:#155724;"></div>
+    </div>
+
+    <!-- REGISTER -->
+    <div class="card">
+      <h2>Registro de Usuario (Register)</h2>
+      <form id="register-form">
+        <input type="text" id="reg-name" placeholder="Nombre completo" required />
+        <input type="email" id="reg-email" placeholder="Correo electrónico" required />
+        <input type="password" id="reg-password" placeholder="Contraseña (mín. 6 caracteres)" required />
+        <select id="reg-role">
+          <option value="user">Usuario (user)</option>
+          <option value="admin">Administrador (admin)</option>
+        </select>
+        <button type="submit" id="btn-register">Registrar Cuenta</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- CRUD USERS -->
+  <div class="card">
+    <h2>Administración CRUD de Usuarios</h2>
+    <div style="display:flex; gap:10px; margin-bottom:10px;">
+      <input type="text" id="search-user" placeholder="Filtrar usuario por nombre o correo..." oninput="renderUsers()" />
+      <button type="button" id="btn-refresh-users" style="width:180px;" onclick="loadUsers()">Actualizar Lista</button>
+    </div>
+
+    <!-- Formulario de Edición -->
+    <div id="edit-panel" style="display:none; background:#eef5fc; padding:12px; border-radius:6px; margin-bottom:12px;">
+      <h3>Editar Usuario #<span id="edit-id-label"></span></h3>
+      <input type="hidden" id="edit-id" />
+      <input type="text" id="edit-name" placeholder="Nuevo nombre" />
+      <input type="email" id="edit-email" placeholder="Nuevo correo" />
+      <select id="edit-role">
+        <option value="user">user</option>
+        <option value="admin">admin</option>
+      </select>
+      <button type="button" id="btn-save-edit" onclick="saveEdit()">Guardar Cambios</button>
+    </div>
+
+    <table id="users-table">
+      <thead>
+        <tr><th>ID</th><th>Nombre</th><th>Email</th><th>Rol</th><th>Acciones</th></tr>
+      </thead>
+      <tbody id="users-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let allUsers = [];
+
+function showMsg(text, isError=false) {
+  const box = document.getElementById("global-msg");
+  box.textContent = text;
+  box.className = isError ? "alert err" : "alert ok";
+}
+
+document.getElementById("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await fetch("/api/login", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      email: document.getElementById("login-email").value,
+      password: document.getElementById("login-password").value
+    })
+  });
+  const data = await res.json();
+  if (res.ok) {
+    showMsg("Login exitoso: Bienvenido " + data.user.name);
+    document.getElementById("session-box").textContent = "Sesión activa: " + data.user.email;
+  } else {
+    showMsg(data.detail || "Error de autenticación", true);
+  }
+});
+
+document.getElementById("register-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await fetch("/api/register", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      name: document.getElementById("reg-name").value,
+      email: document.getElementById("reg-email").value,
+      password: document.getElementById("reg-password").value,
+      role: document.getElementById("reg-role").value
+    })
+  });
+  const data = await res.json();
+  if (res.ok) {
+    showMsg("Usuario registrado correctamente: " + data.email);
+    document.getElementById("register-form").reset();
+    loadUsers();
+  } else {
+    showMsg(data.detail || "Error en registro", true);
+  }
+});
+
+async function loadUsers() {
+  const res = await fetch("/api/users");
+  allUsers = await res.json();
+  renderUsers();
+}
+
+function renderUsers() {
+  const q = document.getElementById("search-user").value.toLowerCase();
+  const tbody = document.getElementById("users-tbody");
+  tbody.innerHTML = "";
+  allUsers.filter(u => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)).forEach(u => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${u.id}</td>
+      <td>${u.name}</td>
+      <td>${u.email}</td>
+      <td>${u.role}</td>
+      <td>
+        <button class="edit" data-testid="edit-${u.id}" onclick="openEdit(${u.id}, '${u.name}', '${u.email}', '${u.role}')">Editar</button>
+        <button class="danger" data-testid="delete-${u.id}" onclick="deleteUser(${u.id})">Eliminar</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function openEdit(id, name, email, role) {
+  document.getElementById("edit-panel").style.display = "block";
+  document.getElementById("edit-id").value = id;
+  document.getElementById("edit-id-label").textContent = id;
+  document.getElementById("edit-name").value = name;
+  document.getElementById("edit-email").value = email;
+  document.getElementById("edit-role").value = role;
+}
+
+async function saveEdit() {
+  const id = document.getElementById("edit-id").value;
+  const res = await fetch(`/api/users/${id}`, {
+    method: "PUT",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      name: document.getElementById("edit-name").value,
+      email: document.getElementById("edit-email").value,
+      role: document.getElementById("edit-role").value
+    })
+  });
+  if (res.ok) {
+    showMsg("Usuario #" + id + " actualizado correctamente");
+    document.getElementById("edit-panel").style.display = "none";
+    loadUsers();
+  } else {
+    const d = await res.json();
+    showMsg(d.detail || "Error al actualizar", true);
+  }
+}
+
+async function deleteUser(id) {
+  const res = await fetch(`/api/users/${id}`, { method: "DELETE" });
+  if (res.ok) {
+    showMsg("Usuario #" + id + " eliminado correctamente");
+    loadUsers();
+  }
+}
+
+loadUsers();
+</script>
+</body>
+</html>
