@@ -3,7 +3,7 @@ import sys
 import time
 import requests
 
-O2_URL = os.getenv("OPENOBSERVE_URL") # Ej: http://<IP_EC2>:5080
+O2_URL = os.getenv("OPENOBSERVE_URL", "").strip() # Ej: http://<IP_EC2>:5080
 O2_USER = os.getenv("OPENOBSERVE_USER", "admin@openobserve.local")
 O2_PASS = os.getenv("OPENOBSERVE_PASS", "Complexpass#123")
 
