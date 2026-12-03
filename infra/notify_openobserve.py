@@ -1,31 +1,27 @@
 import os
 import sys
-import time
 import requests
+from datetime import datetime, timezone
 
-O2_URL = os.getenv("OPENOBSERVE_URL", "").strip() # Ej: http://<IP_EC2>:5080
-O2_USER = os.getenv("OPENOBSERVE_USER", "admin@openobserve.local")
-O2_PASS = os.getenv("OPENOBSERVE_PASS", "Complexpass#123")
+raw_url = os.environ.get("OPENOBSERVE_URL", "").strip().rstrip("/")
+if raw_url and not raw_url.startswith(("http://", "https://")):
+    raw_url = f"http://{raw_url}"
 
-status = sys.argv[1] if len(sys.argv) > 1 else "UNKNOWN"
-stage = sys.argv[2] if len(sys.argv) > 2 else "TEST_SUITE"
+user = os.environ.get("OPENOBSERVE_USER", "admin@openobserve.local").strip()
+password = os.environ.get("OPENOBSERVE_PASS", "Complexpass#123").strip()
+status = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("PIPELINE_STATUS", "UNKNOWN")
 
-if O2_URL:
-    payload = [{
-        "event_type": "CICD_EXECUTION",
-        "stage": stage,
-        "status": status,
-        "commit_sha": os.getenv("GITHUB_SHA", "local"),
-        "branch": os.getenv("GITHUB_REF_NAME", "main"),
-        "actor": os.getenv("GITHUB_ACTOR", "jesus-qa"),
-        "repository": os.getenv("GITHUB_REPOSITORY", "proyecto-parcial2"),
-        "total_tests": 620,
-        "timestamp": int(time.time() * 1_000_000)
-    }]
-    r = requests.post(
-        f"{O2_URL}/api/default/cicd_pipeline/_json",
-        json=payload,
-        auth=(O2_USER, O2_PASS),
-        timeout=10
-    )
-    print(f"[OpenObserve] Evento {stage}={status} enviado. HTTP {r.status_code}")
+payload = [{
+    "pipeline": "github-actions",
+    "status": status,
+    "commit_sha": os.environ.get("GITHUB_SHA", "local")[:7],
+    "branch": os.environ.get("GITHUB_REF_NAME", "main"),
+    "workflow": os.environ.get("GITHUB_WORKFLOW", "CI/CD Pipeline"),
+    "timestamp": datetime.now(timezone.utc).isoformat()
+}]
+
+endpoint = f"{raw_url}/api/default/cicd_pipeline/_json"
+print(f"Enviando reporte {status} a {endpoint}...")
+r = requests.post(endpoint, auth=(user, password), json=payload, timeout=15)
+print(f"Respuesta OpenObserve: {r.status_code} - {r.text}")
+r.raise_for_status()
