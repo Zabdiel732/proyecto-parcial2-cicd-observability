@@ -22,7 +22,10 @@ jobs:
           playwright install chromium
 
       - name: Ejecutar 620 Pruebas Integrales (Frontend + Backend)
-        run: pytest tests/ -v --tb=short
+        run: |
+          uvicorn app.main:app --host 127.0.0.1 --port 8000 &
+          for i in $(seq 1 15); do curl -s http://127.0.0.1:8000/health && break || sleep 1; done
+          pytest tests/ -v --tb=short
 
       - name: Reportar ÉXITO de Pruebas a OpenObserve
         if: success()
