@@ -48,6 +48,9 @@ jobs:
     if: success()
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
       - name: Despliegue Condicionado vía SSH a AWS EC2
         uses: appleboy/ssh-action@v1.0.3
         with:

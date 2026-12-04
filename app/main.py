@@ -21,7 +21,7 @@ from app.database import get_conn, init_db
 # ==============================================================================
 # INTERRUPTOR DE DEMOSTRACIÓN EN CLASE (Cambiar a True para push fallido)
 # ==============================================================================
-SIMULATE_BUG = False
+SIMULATE_BUG = True
 
 # --- Configuración OpenTelemetry (OTLP) ---
 OTLP_ENDPOINT = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
